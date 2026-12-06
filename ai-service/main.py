@@ -1,0 +1,17 @@
+"""FastAPI application entrypoint for Proofr AI processing service."""
+
+from fastapi import FastAPI
+
+from app.api.health import router as health_router
+from app.core.config import settings
+from app.core.logging import configure_logging
+
+configure_logging(settings.log_level)
+
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    description="Internal AI, PDF extraction, web discovery, matching, and validation service for Proofr.",
+)
+
+app.include_router(health_router)
