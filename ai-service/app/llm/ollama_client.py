@@ -148,5 +148,70 @@ class OllamaClient:
                 error_code="OLLAMA_INVALID_JSON",
             ) from exc
 
+    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        """Generates vector embeddings via local Ollama /api/embed (nomic-embed-text)."""
+        if not texts:
+            return []
+
+        url = f"{self.base_url}/api/embed"
+        payload = {"model": self.embed_model, "input": texts}
+
+        try:
+            resp = requests.post(url, json=payload, timeout=self.timeout)
+            if resp.status_code == 404:
+                return self._embed_legacy(texts)
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException as exc:
+            logger.error("Ollama /api/embed failed at %s: %s", url, exc)
+            raise OllamaServiceError(
+                f"Ollama embedding request failed: {exc}",
+                status_code=503,
+                error_code="OLLAMA_UNAVAILABLE",
+            ) from exc
+        except ValueError as exc:
+            raise OllamaServiceError(
+                f"Ollama returned non-JSON embedding body: {exc}",
+                status_code=502,
+                error_code="OLLAMA_INVALID_RESPONSE",
+            ) from exc
+
+        embeddings = data.get("embeddings")
+        if not isinstance(embeddings, list) or len(embeddings) != len(texts):
+            raise OllamaServiceError(
+                "Ollama returned mismatched embedding count",
+                status_code=502,
+                error_code="OLLAMA_INVALID_EMBEDDINGS",
+            )
+        return [[float(x) for x in vec] for vec in embeddings]
+
+    def _embed_legacy(self, texts: list[str]) -> list[list[float]]:
+        """Fallback for older Ollama servers supporting only /api/embeddings."""
+        vectors: list[list[float]] = []
+        url = f"{self.base_url}/api/embeddings"
+        for text in texts:
+            try:
+                resp = requests.post(
+                    url,
+                    json={"model": self.embed_model, "prompt": text},
+                    timeout=self.timeout,
+                )
+                resp.raise_for_status()
+                vec = resp.json().get("embedding")
+                if not isinstance(vec, list) or not vec:
+                    raise OllamaServiceError(
+                        "Ollama /api/embeddings returned empty vector",
+                        status_code=502,
+                        error_code="OLLAMA_INVALID_EMBEDDINGS",
+                    )
+                vectors.append([float(x) for x in vec])
+            except requests.RequestException as exc:
+                raise OllamaServiceError(
+                    f"Ollama embedding request failed: {exc}",
+                    status_code=503,
+                    error_code="OLLAMA_UNAVAILABLE",
+                ) from exc
+        return vectors
+
 
 ollama_client = OllamaClient()

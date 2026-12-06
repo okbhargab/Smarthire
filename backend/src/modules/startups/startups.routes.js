@@ -39,6 +39,7 @@ router.get(
       q: String(req.query.q || ''),
       industry: String(req.query.industry || ''),
       verificationStatus: String(req.query.verificationStatus || ''),
+      userId: req.user.id,
     });
     res.json({ startups, count: startups.length });
   })

@@ -102,3 +102,15 @@ export async function extractFoundersWithAiService(payload) {
 export async function generateDossierWithAiService(payload) {
   return postAiJson('/api/v1/founders/dossier', payload, 120000, 'DOSSIER_GENERATE_FAILED');
 }
+
+export async function embedTextsWithAiService(texts) {
+  return postAiJson('/api/v1/embeddings/embed', { texts }, 60000, 'EMBEDDING_FAILED');
+}
+
+export async function scoreMatchesWithAiService(payload) {
+  return postAiJson('/api/v1/matching/score', payload, 120000, 'MATCH_SCORE_FAILED');
+}
+
+export async function explainMatchWithAiService(payload) {
+  return postAiJson('/api/v1/matching/explain', payload, 120000, 'MATCH_EXPLAIN_FAILED');
+}

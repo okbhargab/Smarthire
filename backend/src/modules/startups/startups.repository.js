@@ -22,14 +22,24 @@ function mapStartupRow(row) {
     lastCheckedAt: row.last_checked_at,
     founderCount: Number(row.founder_count || 0),
     evidenceCount: Number(row.evidence_count || 0),
+    matchScore: row.match_score !== null && row.match_score !== undefined ? Number(row.match_score) : null,
+    matchBreakdown: row.match_breakdown || null,
+    matchExplanation: row.match_explanation || '',
+    relevantProjectName: row.relevant_project_name || null,
+    matchEvidence: row.match_evidence || [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-export async function listStartups({ q = '', industry = '', verificationStatus = '' } = {}) {
+export async function listStartups({ q = '', industry = '', verificationStatus = '', userId = null } = {}) {
   const conditions = [];
   const params = [];
+
+  if (userId) {
+    params.push(userId);
+  }
+  const userParamIdx = userId ? 1 : null;
 
   if (q.trim()) {
     params.push(`%${q.trim()}%`);
@@ -49,14 +59,33 @@ export async function listStartups({ q = '', industry = '', verificationStatus =
   }
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const matchJoin = userParamIdx
+    ? `LEFT JOIN candidate_profiles cp_user ON cp_user.user_id = $${userParamIdx}
+       LEFT JOIN matches m ON m.startup_id = s.id AND m.profile_id = cp_user.id
+       LEFT JOIN candidate_projects rel_proj ON rel_proj.id = m.relevant_project_id`
+    : '';
+  const matchSelect = userParamIdx
+    ? `m.score AS match_score,
+       m.score_breakdown AS match_breakdown,
+       m.explanation AS match_explanation,
+       m.evidence_used AS match_evidence,
+       rel_proj.name AS relevant_project_name,`
+    : `NULL::numeric AS match_score,
+       NULL::jsonb AS match_breakdown,
+       NULL::text AS match_explanation,
+       NULL::jsonb AS match_evidence,
+       NULL::text AS relevant_project_name,`;
 
   const result = await pool.query(
     `SELECT s.*,
+            ${matchSelect}
             (SELECT COUNT(*) FROM founders f WHERE f.startup_id = s.id) AS founder_count,
             (SELECT COUNT(*) FROM evidence_sources e WHERE e.entity_type = 'startup' AND e.entity_id = s.id) AS evidence_count
      FROM startups s
+     ${matchJoin}
      ${whereClause}
      ORDER BY
+       COALESCE(m.score, -1) DESC,
        CASE s.verification_status
          WHEN 'verified' THEN 1
          WHEN 'probable' THEN 2

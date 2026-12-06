@@ -118,3 +118,15 @@ export async function generateFounderDossier(founderId) {
   );
   return data;
 }
+
+export async function runStartupMatching(payload = { explainTopN: 5 }) {
+  const { data } = await api.post('/matches/run', payload, {
+    timeout: 180000,
+  });
+  return data;
+}
+
+export async function fetchMatches() {
+  const { data } = await api.get('/matches');
+  return data;
+}
