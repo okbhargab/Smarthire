@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthPage from './pages/Auth/AuthPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
 import ProfilePage from './pages/Profile/ProfilePage';
+import StartupsPage from './pages/Startups/StartupsPage';
 
 function PlaceholderPage({ title, phase }) {
   return (
@@ -37,7 +38,9 @@ export default function App() {
             <Route path="/login" element={<AuthPage />} />
             <Route
               path="/startups"
-              element={<PlaceholderPage title="People / Startups" phase="Phases 3–5" />}
+              element={<ProtectedRoute>
+                  <StartupsPage />
+                </ProtectedRoute>}
             />
             <Route
               path="/pipeline"

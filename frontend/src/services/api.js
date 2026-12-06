@@ -67,3 +67,30 @@ export async function uploadResumePdf(file) {
   });
   return data;
 }
+
+export async function fetchStartups(params = {}) {
+  const { data } = await api.get('/startups', { params });
+  return data;
+}
+
+export async function fetchStartupDetail(id) {
+  const { data } = await api.get(`/startups/${id}`);
+  return data;
+}
+
+export async function fetchYcCandidates(limit = 15) {
+  const { data } = await api.post('/startups/yc-candidates', { limit });
+  return data;
+}
+
+export async function ingestManualStartup(payload) {
+  const { data } = await api.post('/startups/ingest/manual', payload, {
+    timeout: 120000,
+  });
+  return data;
+}
+
+export async function updateStartupVerificationStatus(id, verificationStatus) {
+  const { data } = await api.patch(`/startups/${id}/status`, { verificationStatus });
+  return data;
+}

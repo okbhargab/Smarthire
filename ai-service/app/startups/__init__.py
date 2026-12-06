@@ -1,0 +1,1 @@
+"""Startup discovery, verification, and structured extraction."""

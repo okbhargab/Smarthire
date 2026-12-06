@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.api.health import router as health_router
 from app.api.resume import router as resume_router
+from app.api.startups import router as startups_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 
@@ -17,3 +18,4 @@ app = FastAPI(
 
 app.include_router(health_router)
 app.include_router(resume_router)
+app.include_router(startups_router)

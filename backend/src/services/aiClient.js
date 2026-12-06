@@ -12,6 +12,36 @@ export async function checkAiServiceHealth() {
   return data;
 }
 
+async function postAiJson(path, payload, timeoutMs = 120000, defaultCode = 'AI_REQUEST_FAILED') {
+  let response;
+  try {
+    response = await fetch(`${env.aiServiceUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    throw new AppError(
+      503,
+      'AI_SERVICE_UNAVAILABLE',
+      `Failed to reach AI service: ${err.message}`
+    );
+  }
+
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = body?.detail;
+    const code = detail?.error_code || defaultCode;
+    const message =
+      detail?.message ||
+      (typeof detail === 'string' ? detail : `AI service returned HTTP ${response.status}`);
+    throw new AppError(response.status, code, message);
+  }
+
+  return body;
+}
+
 /**
  * Forwards an uploaded PDF buffer to FastAPI /api/v1/resume/parse and propagates structured errors.
  */
@@ -46,4 +76,21 @@ export async function parseResumeWithAiService({ buffer, originalname }) {
   }
 
   return body;
+}
+
+export async function extractStartupWithAiService(payload) {
+  return postAiJson('/api/v1/startups/extract', payload, 120000, 'STARTUP_EXTRACT_FAILED');
+}
+
+export async function discoverYcStartupsWithAiService({ limit = 15, use_llm = true }) {
+  return postAiJson(
+    '/api/v1/startups/discover-yc',
+    { limit, use_llm },
+    300000,
+    'YC_DISCOVERY_FAILED'
+  );
+}
+
+export async function fetchYcCandidatesWithAiService({ limit = 15 }) {
+  return postAiJson('/api/v1/startups/yc-candidates', { limit, use_llm: false }, 30000, 'YC_FEED_UNAVAILABLE');
 }

@@ -8,6 +8,7 @@ import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
+import startupsRoutes from './modules/startups/startups.routes.js';
 import healthRoutes from './routes/health.js';
 
 const app = express();
@@ -34,6 +35,7 @@ app.get('/api', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/startups', startupsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
