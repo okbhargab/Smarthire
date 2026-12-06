@@ -71,6 +71,7 @@ services:
       - "5000:5000"
     volumes:
       - proofr_uploads:/app/uploads
+      - ./database:/app/database:ro
     depends_on:
       db:
         condition: service_healthy

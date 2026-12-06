@@ -1,6 +1,9 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import SidebarLayout from './components/layout/SidebarLayout';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import AuthPage from './pages/Auth/AuthPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
+import ProfilePage from './pages/Profile/ProfilePage';
 
 function PlaceholderPage({ title, phase }) {
   return (
@@ -13,34 +16,52 @@ function PlaceholderPage({ title, phase }) {
   );
 }
 
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <div className="text-sm text-slate-500">Checking session...</div>;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<SidebarLayout />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route
-            path="/startups"
-            element={<PlaceholderPage title="People / Startups" phase="Phases 3–5" />}
-          />
-          <Route
-            path="/pipeline"
-            element={<PlaceholderPage title="Outreach Pipeline" phase="Phase 8" />}
-          />
-          <Route
-            path="/messages"
-            element={<PlaceholderPage title="Messages & Drafts" phase="Phases 6–7" />}
-          />
-          <Route
-            path="/meetings"
-            element={<PlaceholderPage title="Meetings" phase="Phase 8" />}
-          />
-          <Route
-            path="/profile"
-            element={<PlaceholderPage title="My Profile & Resume" phase="Phases 1–2" />}
-          />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<SidebarLayout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/login" element={<AuthPage />} />
+            <Route
+              path="/startups"
+              element={<PlaceholderPage title="People / Startups" phase="Phases 3–5" />}
+            />
+            <Route
+              path="/pipeline"
+              element={<PlaceholderPage title="Outreach Pipeline" phase="Phase 8" />}
+            />
+            <Route
+              path="/messages"
+              element={<PlaceholderPage title="Messages & Drafts" phase="Phases 6–7" />}
+            />
+            <Route
+              path="/meetings"
+              element={<PlaceholderPage title="Meetings" phase="Phase 8" />}
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
