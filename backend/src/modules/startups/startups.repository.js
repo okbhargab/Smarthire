@@ -1,4 +1,5 @@
 import { pool } from '../../config/db.js';
+import { listFoundersByStartupId } from '../founders/founders.repository.js';
 
 function mapStartupRow(row) {
   return {
@@ -91,13 +92,7 @@ export async function getStartupById(id) {
     [id]
   );
 
-  const foundersRes = await pool.query(
-    `SELECT id, startup_id, name, role, profile_url, bio, identity_status, identity_confidence, last_checked_at
-     FROM founders
-     WHERE startup_id = $1
-     ORDER BY identity_confidence DESC, created_at ASC`,
-    [id]
-  );
+  const founders = await listFoundersByStartupId(id);
 
   return {
     startup: mapStartupRow(row),
@@ -108,17 +103,7 @@ export async function getStartupById(id) {
       snippet: e.snippet || '',
       collectedAt: e.collected_at,
     })),
-    founders: foundersRes.rows.map((f) => ({
-      id: f.id,
-      startupId: f.startup_id,
-      name: f.name,
-      role: f.role,
-      profileUrl: f.profile_url,
-      bio: f.bio,
-      identityStatus: f.identity_status,
-      identityConfidence: f.identity_confidence,
-      lastCheckedAt: f.last_checked_at,
-    })),
+    founders,
   };
 }
 

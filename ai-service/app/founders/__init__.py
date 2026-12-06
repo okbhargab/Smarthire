@@ -1,0 +1,1 @@
+"""Creative founder discovery, email pattern inference, and dossier synthesis."""

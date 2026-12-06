@@ -3,6 +3,7 @@ import SidebarLayout from './components/layout/SidebarLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthPage from './pages/Auth/AuthPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
+import FounderDossierPage from './pages/FounderDossier/FounderDossierPage';
 import ProfilePage from './pages/Profile/ProfilePage';
 import StartupsPage from './pages/Startups/StartupsPage';
 
@@ -38,9 +39,19 @@ export default function App() {
             <Route path="/login" element={<AuthPage />} />
             <Route
               path="/startups"
-              element={<ProtectedRoute>
+              element={
+                <ProtectedRoute>
                   <StartupsPage />
-                </ProtectedRoute>}
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/founders/:id"
+              element={
+                <ProtectedRoute>
+                  <FounderDossierPage />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/pipeline"

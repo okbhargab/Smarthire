@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Building2,
   Search,
@@ -10,8 +11,10 @@ import {
   Clock,
   Briefcase,
   AlertCircle,
+  Users,
 } from 'lucide-react';
 import {
+  discoverStartupFounders,
   fetchStartupDetail,
   fetchStartups,
   fetchYcCandidates,
@@ -43,16 +46,18 @@ export default function StartupsPage() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Manual startup add state
   const [manualName, setManualName] = useState('');
   const [manualWebsite, setManualWebsite] = useState('');
   const [manualAdding, setManualAdding] = useState(false);
 
-  // Batch YC discovery state
   const [batchLimit, setBatchLimit] = useState(15);
   const [batchRunning, setBatchRunning] = useState(false);
   const [batchProgress, setBatchProgress] = useState('');
   const [batchReport, setBatchReport] = useState(null);
+
+  const [discoveringFounders, setDiscoveringFounders] = useState(false);
+  const [enableSmtpProbe, setEnableSmtpProbe] = useState(false);
+  const [founderPatternInfo, setFounderPatternInfo] = useState(null);
 
   const loadStartups = async (overrides = {}) => {
     setLoading(true);
@@ -77,6 +82,7 @@ export default function StartupsPage() {
 
   const openDetail = async (id) => {
     setDetailLoading(true);
+    setFounderPatternInfo(null);
     try {
       const detail = await fetchStartupDetail(id);
       setSelectedDetail(detail);
@@ -171,15 +177,35 @@ export default function StartupsPage() {
     }
   };
 
+  const handleDiscoverFounders = async (startupId) => {
+    setDiscoveringFounders(true);
+    setError('');
+    try {
+      const res = await discoverStartupFounders(startupId, {
+        useLlm: true,
+        enableSmtpProbe,
+        enablePassiveChecks: true,
+      });
+      setFounderPatternInfo({
+        pattern: res.detectedEmailPattern,
+        observed: res.observedCompanyEmails || [],
+      });
+      await loadStartups();
+      await openDetail(startupId);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Founder discovery failed');
+    } finally {
+      setDiscoveringFounders(false);
+    }
+  };
+
   return (
     <div className="max-w-7xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">People / Startups</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Self-sourced Indian startup database ({startups.length} loaded). Click a startup to inspect evidence.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">People / Startups</h1>
+        <p className="text-sm text-slate-500 mt-1">
+          Self-sourced Indian startup database ({startups.length} loaded). Select a startup to discover founders, verify emails, and inspect evidence.
+        </p>
       </div>
 
       {error && (
@@ -299,13 +325,12 @@ export default function StartupsPage() {
 
       {/* Main Split View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Startup List */}
         <div className="lg:col-span-7 space-y-3">
           {loading ? (
             <div className="text-sm text-slate-500">Loading startups from PostgreSQL...</div>
           ) : startups.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-500">
-              No startups match this filter yet. Add one above or run YC India verification.
+              No startups match this filter yet.
             </div>
           ) : (
             startups.map((s) => (
@@ -357,13 +382,13 @@ export default function StartupsPage() {
           )}
         </div>
 
-        {/* Detail Inspector */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 shadow-xs sticky top-6">
+        {/* Detail Inspector + Founders */}
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 shadow-xs sticky top-6 max-h-[85vh] overflow-y-auto">
           {detailLoading ? (
             <div className="text-sm text-slate-500">Loading startup details...</div>
           ) : !selectedDetail ? (
             <div className="text-sm text-slate-500">
-              Select a startup on the left to inspect its product summary, hiring links, and source evidence.
+              Select a startup on the left to inspect evidence, discover founders, and open dossiers.
             </div>
           ) : (
             <div className="space-y-4">
@@ -395,20 +420,6 @@ export default function StartupsPage() {
                 </p>
               )}
 
-              {selectedDetail.startup.product && (
-                <div className="text-xs">
-                  <span className="font-semibold text-slate-800">Product: </span>
-                  <span className="text-slate-600">{selectedDetail.startup.product}</span>
-                </div>
-              )}
-
-              {selectedDetail.startup.problemSolved && (
-                <div className="text-xs">
-                  <span className="font-semibold text-slate-800">Problem Solved: </span>
-                  <span className="text-slate-600">{selectedDetail.startup.problemSolved}</span>
-                </div>
-              )}
-
               {selectedDetail.startup.technologies?.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {selectedDetail.startup.technologies.map((tech, idx) => (
@@ -422,18 +433,82 @@ export default function StartupsPage() {
                 </div>
               )}
 
-              {selectedDetail.startup.jobOpeningUrl && (
-                <a
-                  href={selectedDetail.startup.jobOpeningUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:underline"
-                >
-                  <Briefcase className="w-3.5 h-3.5" />
-                  <span>Careers / Openings Page</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
+              {/* Founder & Email Discovery Section */}
+              <div className="pt-3 border-t border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5" />
+                    Founders & Decision-Makers ({selectedDetail.founders?.length || 0})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => handleDiscoverFounders(selectedDetail.startup.id)}
+                    disabled={discoveringFounders}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{discoveringFounders ? 'Discovering...' : 'Discover Founders & Emails'}</span>
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-2 text-[11px] text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={enableSmtpProbe}
+                    onChange={(e) => setEnableSmtpProbe(e.target.checked)}
+                  />
+                  <span>Try live SMTP port-25 probe (uncheck for faster passive-only verification)</span>
+                </label>
+
+                {founderPatternInfo && (
+                  <div className="rounded-lg bg-teal-50 border border-teal-200 p-2.5 text-[11px] text-teal-900">
+                    <div>
+                      <strong>Detected Pattern:</strong>{' '}
+                      {founderPatternInfo.pattern || 'None observed yet'}
+                    </div>
+                    {founderPatternInfo.observed.length > 0 && (
+                      <div className="mt-0.5 break-all">
+                        <strong>Observed Emails:</strong> {founderPatternInfo.observed.join(', ')}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(selectedDetail.founders || []).map((f) => {
+                  const topContact = f.contacts?.[0];
+                  return (
+                    <div key={f.id} className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-semibold text-slate-900">{f.name}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {f.role} • {f.contactType}
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                          ID: {f.identityStatus} ({f.identityConfidence}%)
+                        </span>
+                      </div>
+                      {topContact && (
+                        <div className="text-[11px] font-mono text-slate-700">
+                          {topContact.email}{' '}
+                          <span className="font-sans text-slate-500">
+                            — {topContact.verificationStatus} ({topContact.confidenceScore}%)
+                          </span>
+                        </div>
+                      )}
+                      <div className="pt-1">
+                        <Link
+                          to={`/founders/${f.id}`}
+                          className="text-xs font-medium text-blue-600 hover:underline"
+                        >
+                          Open Founder Dossier →
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* Inspection Approve / Reject */}
               <div className="flex items-center gap-2 pt-2 border-t border-slate-200">

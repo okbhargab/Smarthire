@@ -94,3 +94,11 @@ export async function discoverYcStartupsWithAiService({ limit = 15, use_llm = tr
 export async function fetchYcCandidatesWithAiService({ limit = 15 }) {
   return postAiJson('/api/v1/startups/yc-candidates', { limit, use_llm: false }, 30000, 'YC_FEED_UNAVAILABLE');
 }
+
+export async function extractFoundersWithAiService(payload) {
+  return postAiJson('/api/v1/founders/extract', payload, 180000, 'FOUNDER_EXTRACT_FAILED');
+}
+
+export async function generateDossierWithAiService(payload) {
+  return postAiJson('/api/v1/founders/dossier', payload, 120000, 'DOSSIER_GENERATE_FAILED');
+}

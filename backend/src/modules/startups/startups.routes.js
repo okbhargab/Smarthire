@@ -2,11 +2,17 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import {
   discoverYcStartupsWithAiService,
+  extractFoundersWithAiService,
   extractStartupWithAiService,
   fetchYcCandidatesWithAiService,
 } from '../../services/aiClient.js';
 import { AppError, asyncHandler } from '../../utils/errors.js';
 import { validateBody } from '../../utils/validate.js';
+import { saveDiscoveredFounders } from '../founders/founders.repository.js';
+import {
+  discoverFoundersBodySchema,
+  extractedFoundersResponseSchema,
+} from '../founders/founders.schemas.js';
 import {
   findStartupByDomain,
   getStartupById,
@@ -51,6 +57,51 @@ router.get(
       throw new AppError(404, 'STARTUP_NOT_FOUND', 'Startup not found');
     }
     res.json(detail);
+  })
+);
+
+router.post(
+  '/:id/discover-founders',
+  validateBody(discoverFoundersBodySchema),
+  asyncHandler(async (req, res) => {
+    const idCheck = uuidParamSchema.safeParse(req.params.id);
+    if (!idCheck.success) {
+      throw new AppError(400, 'INVALID_ID', 'Invalid startup ID');
+    }
+
+    const detail = await getStartupById(idCheck.data);
+    if (!detail) {
+      throw new AppError(404, 'STARTUP_NOT_FOUND', 'Startup not found');
+    }
+
+    const { useLlm, enableSmtpProbe, enablePassiveChecks } = req.validatedBody;
+    const raw = await extractFoundersWithAiService({
+      startup_name: detail.startup.name,
+      website: detail.startup.website,
+      startup_description: detail.startup.description || '',
+      use_llm: useLlm,
+      enable_smtp_probe: enableSmtpProbe,
+      enable_passive_checks: enablePassiveChecks,
+    });
+
+    const parsed = extractedFoundersResponseSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new AppError(
+        502,
+        'AI_RESPONSE_INVALID',
+        'Invalid founder extraction payload',
+        parsed.error.issues
+      );
+    }
+
+    const founders = await saveDiscoveredFounders(idCheck.data, parsed.data.founders, req.user.id);
+    res.json({
+      detectedEmailPattern: parsed.data.detected_email_pattern || null,
+      observedCompanyEmails: parsed.data.observed_company_emails || [],
+      pagesChecked: parsed.data.pages_checked || [],
+      founders,
+      warnings: parsed.data.warnings || [],
+    });
   })
 );
 

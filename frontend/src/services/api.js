@@ -94,3 +94,27 @@ export async function updateStartupVerificationStatus(id, verificationStatus) {
   const { data } = await api.patch(`/startups/${id}/status`, { verificationStatus });
   return data;
 }
+
+export async function discoverStartupFounders(
+  startupId,
+  options = { useLlm: true, enableSmtpProbe: false, enablePassiveChecks: true }
+) {
+  const { data } = await api.post(`/startups/${startupId}/discover-founders`, options, {
+    timeout: 180000,
+  });
+  return data;
+}
+
+export async function fetchFounderDossier(founderId) {
+  const { data } = await api.get(`/founders/${founderId}`);
+  return data;
+}
+
+export async function generateFounderDossier(founderId) {
+  const { data } = await api.post(
+    `/founders/${founderId}/dossier`,
+    {},
+    { timeout: 120000 }
+  );
+  return data;
+}
