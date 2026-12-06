@@ -156,3 +156,113 @@ export async function updateProfileByUserId(userId, updates) {
 
   return getProfileByUserId(userId);
 }
+
+/**
+ * Persists a validated FastAPI resume parse response, projects, and evidence snippets.
+ */
+export async function saveParsedResumeByUserId(userId, { rawResumePath, parsed, originalFilename }) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    let profileRes = await client.query(
+      `SELECT id FROM candidate_profiles WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
+
+    if (!profileRes.rows[0]) {
+      profileRes = await client.query(
+        `INSERT INTO candidate_profiles (user_id) VALUES ($1) RETURNING id`,
+        [userId]
+      );
+    }
+
+    const profileId = profileRes.rows[0].id;
+
+    await client.query(
+      `UPDATE candidate_profiles
+       SET headline = $1,
+           education = $2::jsonb,
+           skills = $3::jsonb,
+           demonstrated_skills = $4::jsonb,
+           experience = $5::jsonb,
+           interests = $6::jsonb,
+           inferred_interests = $7::jsonb,
+           preferred_roles = $8::jsonb,
+           technologies = $9::jsonb,
+           raw_resume_path = $10,
+           raw_resume_text = $11,
+           extraction_evidence = $12::jsonb,
+           profile_confirmed = FALSE
+       WHERE id = $13`,
+      [
+        parsed.headline,
+        JSON.stringify(parsed.education),
+        JSON.stringify(parsed.skills),
+        JSON.stringify(parsed.demonstrated_skills),
+        JSON.stringify(parsed.experience),
+        JSON.stringify(parsed.interests),
+        JSON.stringify(parsed.inferred_interests),
+        JSON.stringify(parsed.preferred_roles),
+        JSON.stringify(parsed.technologies),
+        rawResumePath,
+        parsed.raw_text,
+        JSON.stringify(parsed.extraction_evidence),
+        profileId,
+      ]
+    );
+
+    await client.query(`DELETE FROM candidate_projects WHERE profile_id = $1`, [profileId]);
+    for (const proj of parsed.projects) {
+      await client.query(
+        `INSERT INTO candidate_projects (profile_id, name, description, technologies, evidence_text)
+         VALUES ($1, $2, $3, $4::jsonb, $5)`,
+        [
+          profileId,
+          proj.name,
+          proj.description || '',
+          JSON.stringify(proj.technologies || []),
+          proj.evidence_text || '',
+        ]
+      );
+    }
+
+    await client.query(
+      `DELETE FROM evidence_sources
+       WHERE entity_type = 'candidate_profile' AND entity_id = $1`,
+      [profileId]
+    );
+
+    const sourceLabel = `resume://${originalFilename || 'uploaded.pdf'}`;
+    for (const ev of parsed.extraction_evidence) {
+      await client.query(
+        `INSERT INTO evidence_sources (entity_type, entity_id, source_url, claim, snippet)
+         VALUES ('candidate_profile', $1, $2, $3, $4)`,
+        [profileId, sourceLabel, `${ev.field}: ${ev.claim}`, ev.snippet]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO activity_logs (user_id, entity_type, entity_id, action, metadata)
+       VALUES ($1, 'candidate_profile', $2, 'resume_parsed', $3::jsonb)`,
+      [
+        userId,
+        profileId,
+        JSON.stringify({
+          filename: originalFilename || 'uploaded.pdf',
+          projectCount: parsed.projects.length,
+          skillCount: parsed.skills.length,
+        }),
+      ]
+    );
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  return getProfileByUserId(userId);
+}

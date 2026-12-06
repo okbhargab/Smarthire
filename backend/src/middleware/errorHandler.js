@@ -10,6 +10,13 @@ export function notFoundHandler(req, res) {
 export function errorHandler(err, req, res, _next) {
   logger.error({ err, path: req.originalUrl }, 'Request error');
 
+  if (err?.name === 'MulterError') {
+    return res.status(400).json({
+      error: err.code || 'UPLOAD_ERROR',
+      message: err.message || 'File upload failed',
+    });
+  }
+
   if (err?.code === '23505') {
     return res.status(409).json({
       error: 'CONFLICT',

@@ -58,3 +58,12 @@ export async function updateProfile(payload) {
   const { data } = await api.patch('/profile', payload);
   return data;
 }
+
+export async function uploadResumePdf(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const { data } = await api.post('/profile/resume', formData, {
+    timeout: 120000,
+  });
+  return data;
+}

@@ -22,3 +22,37 @@ export const updateProfileSchema = z.object({
   profileConfirmed: z.boolean().optional(),
   projects: z.array(projectInputSchema).max(30).optional(),
 });
+
+export const parsedResumeResponseSchema = z.object({
+  headline: z.string().default(''),
+  education: z.array(z.record(z.unknown())).default([]),
+  skills: z.array(z.string()).default([]),
+  demonstrated_skills: z.array(z.string()).default([]),
+  experience: z.array(z.record(z.unknown())).default([]),
+  projects: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        description: z.string().default(''),
+        technologies: z.array(z.string()).default([]),
+        evidence_text: z.string().default(''),
+      })
+    )
+    .default([]),
+  interests: z.array(z.string()).default([]),
+  inferred_interests: z.array(z.string()).default([]),
+  preferred_roles: z.array(z.string()).default([]),
+  technologies: z.array(z.string()).default([]),
+  extraction_evidence: z
+    .array(
+      z.object({
+        field: z.string(),
+        claim: z.string(),
+        snippet: z.string(),
+      })
+    )
+    .default([]),
+  raw_text: z.string().min(1),
+  page_count: z.number().int().positive(),
+  warnings: z.array(z.string()).default([]),
+});

@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "qwen2.5:3b"
     ollama_embed_model: str = "nomic-embed-text"
-    ollama_timeout_seconds: float = 60.0
+    ollama_timeout_seconds: float = 120.0
 
     model_config = SettingsConfigDict(
         env_file=".env",

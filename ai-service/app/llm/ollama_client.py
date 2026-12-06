@@ -1,6 +1,8 @@
 """Local Ollama HTTP client. Never returns fabricated or fallback outputs."""
 
+import json
 import logging
+import re
 from typing import Any
 
 import requests
@@ -13,10 +15,24 @@ logger = logging.getLogger(__name__)
 class OllamaServiceError(Exception):
     """Raised when Ollama is unreachable, errors, or lacks a required model."""
 
-    def __init__(self, message: str, status_code: int = 503):
+    def __init__(self, message: str, status_code: int = 503, error_code: str = "OLLAMA_UNAVAILABLE"):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        self.error_code = error_code
+
+
+def _extract_json_object(raw_text: str) -> dict[str, Any]:
+    """Parses JSON from model text, stripping optional markdown code fences if present."""
+    cleaned = raw_text.strip()
+    fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+
+    parsed = json.loads(cleaned)
+    if not isinstance(parsed, dict):
+        raise ValueError("Expected top-level JSON object from Ollama")
+    return parsed
 
 
 class OllamaClient:
@@ -48,11 +64,13 @@ class OllamaClient:
             raise OllamaServiceError(
                 f"Ollama service unreachable at {self.base_url}: {exc}",
                 status_code=503,
+                error_code="OLLAMA_UNAVAILABLE",
             ) from exc
         except ValueError as exc:
             raise OllamaServiceError(
                 f"Invalid JSON returned by Ollama /api/tags: {exc}",
                 status_code=502,
+                error_code="OLLAMA_INVALID_RESPONSE",
             ) from exc
 
     def check_required_models(self) -> dict[str, Any]:
@@ -61,7 +79,6 @@ class OllamaClient:
         required = [self.chat_model, self.embed_model]
 
         def is_present(req: str) -> bool:
-            # Ollama tags may appear with :latest when no tag is specified
             return any(
                 m == req or m.startswith(f"{req}:") or (":" not in req and m == f"{req}:latest")
                 for m in available
@@ -73,6 +90,63 @@ class OllamaClient:
             "required_models": required,
             "missing_models": missing,
         }
+
+    def generate_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.1,
+    ) -> dict[str, Any]:
+        """Calls Ollama /api/chat in JSON mode and returns a parsed JSON object."""
+        url = f"{self.base_url}/api/chat"
+        payload = {
+            "model": self.chat_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "stream": False,
+            "format": "json",
+            "options": {
+                "temperature": temperature,
+            },
+        }
+
+        try:
+            resp = requests.post(url, json=payload, timeout=self.timeout)
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException as exc:
+            logger.error("Ollama /api/chat failed at %s: %s", url, exc)
+            raise OllamaServiceError(
+                f"Ollama chat request failed: {exc}",
+                status_code=503,
+                error_code="OLLAMA_UNAVAILABLE",
+            ) from exc
+        except ValueError as exc:
+            raise OllamaServiceError(
+                f"Ollama returned non-JSON HTTP body: {exc}",
+                status_code=502,
+                error_code="OLLAMA_INVALID_RESPONSE",
+            ) from exc
+
+        content = (data.get("message") or {}).get("content", "")
+        if not content:
+            raise OllamaServiceError(
+                "Ollama returned an empty message content",
+                status_code=502,
+                error_code="OLLAMA_EMPTY_RESPONSE",
+            )
+
+        try:
+            return _extract_json_object(content)
+        except (ValueError, json.JSONDecodeError) as exc:
+            logger.warning("Malformed JSON from Ollama model %s: %s", self.chat_model, exc)
+            raise OllamaServiceError(
+                f"Model {self.chat_model} returned invalid JSON: {exc}",
+                status_code=502,
+                error_code="OLLAMA_INVALID_JSON",
+            ) from exc
 
 
 ollama_client = OllamaClient()
