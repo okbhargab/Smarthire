@@ -7,6 +7,12 @@ export const syncRepliesBodySchema = z.object({
   sinceDays: z.coerce.number().int().min(1).max(30).optional().default(7),
 });
 
+export const PIPELINE_STATUSES = ['draft', 'contacted', 'replied', 'meeting_set', 'completed'];
+
+export const updateConversationStatusSchema = z.object({
+  status: z.enum(PIPELINE_STATUSES),
+});
+
 export const generateEmailBodySchema = z.object({
   founderId: z.string().uuid('Valid founder UUID is required'),
   contactType: z.enum(['founder', 'recruiter', 'senior_engineer']).optional(),

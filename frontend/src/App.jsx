@@ -4,20 +4,11 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthPage from './pages/Auth/AuthPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
 import FounderDossierPage from './pages/FounderDossier/FounderDossierPage';
+import MeetingsPage from './pages/Meetings/MeetingsPage';
 import MessagesPage from './pages/Messages/MessagesPage';
+import PipelinePage from './pages/Pipeline/PipelinePage';
 import ProfilePage from './pages/Profile/ProfilePage';
 import StartupsPage from './pages/Startups/StartupsPage';
-
-function PlaceholderPage({ title, phase }) {
-  return (
-    <div className="max-w-4xl bg-white border border-slate-200 rounded-xl p-6">
-      <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-      <p className="text-sm text-slate-500 mt-2">
-        Workspace scaffolded in Phase 0. Full functionality arrives in {phase}.
-      </p>
-    </div>
-  );
-}
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -56,7 +47,11 @@ export default function App() {
             />
             <Route
               path="/pipeline"
-              element={<PlaceholderPage title="Outreach Pipeline" phase="Phase 8" />}
+              element={
+                <ProtectedRoute>
+                  <PipelinePage />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/messages"
@@ -68,7 +63,11 @@ export default function App() {
             />
             <Route
               path="/meetings"
-              element={<PlaceholderPage title="Meetings" phase="Phase 8" />}
+              element={
+                <ProtectedRoute>
+                  <MeetingsPage />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/profile"

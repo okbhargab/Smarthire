@@ -162,3 +162,33 @@ export async function fetchConversationThread(conversationId) {
   const { data } = await api.get(`/conversations/${conversationId}/messages`);
   return data;
 }
+
+export async function fetchConversations() {
+  const { data } = await api.get('/conversations');
+  return data;
+}
+
+export async function updateConversationStatus(conversationId, status) {
+  const { data } = await api.patch(`/conversations/${conversationId}/status`, { status });
+  return data;
+}
+
+export async function fetchMeetings() {
+  const { data } = await api.get('/meetings');
+  return data;
+}
+
+export async function createMeeting(payload) {
+  const { data } = await api.post('/meetings', payload);
+  return data;
+}
+
+export async function updateMeeting(meetingId, payload) {
+  const { data } = await api.patch(`/meetings/${meetingId}`, payload);
+  return data;
+}
+
+export async function fetchDashboardMetrics() {
+  const { data } = await api.get('/dashboard');
+  return data;
+}

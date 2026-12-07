@@ -8,10 +8,12 @@ import {
   getConversationThread,
   listConversationsWithMessages,
   syncRepliesWithImap,
+  updateConversationStatus,
 } from '../emails/emails.repository.js';
 import {
   conversationIdParamSchema,
   syncRepliesBodySchema,
+  updateConversationStatusSchema,
 } from '../emails/emails.schemas.js';
 
 const router = Router();
@@ -57,6 +59,27 @@ router.post(
       sinceDays: req.validatedBody.sinceDays,
     });
     res.json(result);
+  })
+);
+
+router.patch(
+  '/:id/status',
+  validateBody(updateConversationStatusSchema),
+  asyncHandler(async (req, res) => {
+    const idCheck = conversationIdParamSchema.safeParse(req.params.id);
+    if (!idCheck.success) {
+      throw new AppError(400, 'INVALID_ID', 'Invalid conversation ID');
+    }
+
+    const updated = await updateConversationStatus({
+      conversationId: idCheck.data,
+      userId: req.user.id,
+      status: req.validatedBody.status,
+    });
+    if (!updated) {
+      throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+    }
+    res.json({ conversation: updated });
   })
 );
 

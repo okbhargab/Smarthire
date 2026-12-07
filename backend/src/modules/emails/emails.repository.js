@@ -708,3 +708,62 @@ export async function syncRepliesWithImap(
     replies: insertedReplies,
   };
 }
+
+export async function updateConversationStatus({ conversationId, userId, status }) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const existingRes = await client.query(
+      `SELECT id, status FROM conversations WHERE id = $1 AND user_id = $2 LIMIT 1`,
+      [conversationId, userId]
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const updRes = await client.query(
+      `UPDATE conversations
+       SET status = $1,
+           last_activity_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [status, conversationId]
+    );
+
+    if (existing.status !== status) {
+      await client.query(
+        `INSERT INTO activity_logs (user_id, entity_type, entity_id, action, metadata)
+         VALUES ($1, 'conversation', $2, 'pipeline_status_updated', $3::jsonb)`,
+        [
+          userId,
+          conversationId,
+          JSON.stringify({ fromStatus: existing.status, toStatus: status }),
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+    const c = updRes.rows[0];
+    return {
+      id: c.id,
+      userId: c.user_id,
+      founderId: c.founder_id,
+      startupId: c.startup_id,
+      status: c.status,
+      intendedEmail: c.intended_email,
+      testMode: Boolean(c.test_mode),
+      actualTestRecipient: c.actual_test_recipient,
+      outreachAngle: c.outreach_angle,
+      personalisationEvidence: c.personalisation_evidence || [],
+      lastActivityAt: c.last_activity_at,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
