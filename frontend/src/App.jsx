@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthPage from './pages/Auth/AuthPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
 import FounderDossierPage from './pages/FounderDossier/FounderDossierPage';
+import MessagesPage from './pages/Messages/MessagesPage';
 import ProfilePage from './pages/Profile/ProfilePage';
 import StartupsPage from './pages/Startups/StartupsPage';
 
@@ -59,7 +60,11 @@ export default function App() {
             />
             <Route
               path="/messages"
-              element={<PlaceholderPage title="Messages & Drafts" phase="Phases 6–7" />}
+              element={
+                <ProtectedRoute>
+                  <MessagesPage />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/meetings"

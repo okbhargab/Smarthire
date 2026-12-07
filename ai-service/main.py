@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from app.api.email import router as email_router
 from app.api.embeddings import router as embeddings_router
 from app.api.founders import router as founders_router
 from app.api.health import router as health_router
@@ -25,3 +26,4 @@ app.include_router(startups_router)
 app.include_router(founders_router)
 app.include_router(embeddings_router)
 app.include_router(matching_router)
+app.include_router(email_router)

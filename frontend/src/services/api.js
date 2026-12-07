@@ -130,3 +130,20 @@ export async function fetchMatches() {
   const { data } = await api.get('/matches');
   return data;
 }
+
+export async function fetchEmailConversations() {
+  const { data } = await api.get('/emails');
+  return data;
+}
+
+export async function generateEmailDraft(payload) {
+  const { data } = await api.post('/emails/generate', payload, {
+    timeout: 120000,
+  });
+  return data;
+}
+
+export async function updateEmailDraft(messageId, payload) {
+  const { data } = await api.patch(`/emails/${messageId}`, payload);
+  return data;
+}

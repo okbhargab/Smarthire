@@ -7,6 +7,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import emailsRoutes from './modules/emails/emails.routes.js';
 import foundersRoutes from './modules/founders/founders.routes.js';
 import matchingRoutes from './modules/matching/matching.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
@@ -40,6 +41,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/startups', startupsRoutes);
 app.use('/api/founders', foundersRoutes);
 app.use('/api/matches', matchingRoutes);
+app.use('/api/emails', emailsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -114,3 +114,11 @@ export async function scoreMatchesWithAiService(payload) {
 export async function explainMatchWithAiService(payload) {
   return postAiJson('/api/v1/matching/explain', payload, 120000, 'MATCH_EXPLAIN_FAILED');
 }
+
+export async function generateEmailWithAiService(payload) {
+  return postAiJson('/api/v1/email/generate', payload, 120000, 'EMAIL_GENERATE_FAILED');
+}
+
+export async function validateEmailWithAiService(payload) {
+  return postAiJson('/api/v1/email/validate', payload, 30000, 'EMAIL_VALIDATE_FAILED');
+}

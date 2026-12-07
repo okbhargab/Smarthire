@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   UserCheck,
@@ -11,8 +11,13 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Send,
 } from 'lucide-react';
-import { fetchFounderDossier, generateFounderDossier } from '../../services/api';
+import {
+  fetchFounderDossier,
+  generateEmailDraft,
+  generateFounderDossier,
+} from '../../services/api';
 
 const IDENTITY_BADGES = {
   verified: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -36,9 +41,12 @@ const EMAIL_BADGES = {
 
 export default function FounderDossierPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [generatingEmail, setGeneratingEmail] = useState(false);
+  const [outreachPurpose, setOutreachPurpose] = useState('cold_outreach');
   const [error, setError] = useState('');
 
   const loadDossier = async () => {
@@ -68,6 +76,22 @@ export default function FounderDossierPage() {
       setError(err.response?.data?.message || 'Failed to generate dossier via Ollama');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleGenerateEmail = async () => {
+    setGeneratingEmail(true);
+    setError('');
+    try {
+      await generateEmailDraft({
+        founderId: id,
+        outreachPurpose,
+      });
+      navigate('/messages');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to generate email draft');
+    } finally {
+      setGeneratingEmail(false);
     }
   };
 
@@ -132,21 +156,43 @@ export default function FounderDossierPage() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleGenerateDossier}
-          disabled={generating}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 disabled:opacity-50"
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>
-            {generating
-              ? 'Generating with Ollama...'
-              : dossier
-                ? 'Refresh Dossier'
-                : 'Generate Candidate Dossier'}
-          </span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleGenerateDossier}
+            disabled={generating}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 disabled:opacity-50"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>
+              {generating
+                ? 'Generating with Ollama...'
+                : dossier
+                  ? 'Refresh Dossier'
+                  : 'Generate Candidate Dossier'}
+            </span>
+          </button>
+
+          <select
+            value={outreachPurpose}
+            onChange={(e) => setOutreachPurpose(e.target.value)}
+            className="px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+          >
+            <option value="cold_outreach">Cold Outreach</option>
+            <option value="referral">Referral</option>
+            <option value="coffee_chat">Coffee Chat</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={handleGenerateEmail}
+            disabled={generatingEmail}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            <span>{generatingEmail ? 'Drafting...' : 'Generate Email Draft'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Independent Two-Confidence-Score Cards */}
