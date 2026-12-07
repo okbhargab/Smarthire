@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { env } from '../../config/env.js';
+import { isValidTestEmail, sendTestEmail } from '../../integrations/smtp/smtpClient.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
   generateEmailWithAiService,
@@ -10,8 +11,12 @@ import { validateBody } from '../../utils/validate.js';
 import {
   createEmailDraft,
   getDraftMessageContext,
+  getMessageForSend,
   listConversationsWithMessages,
   loadEmailGenerationContext,
+  recordMessageSendFailure,
+  recordMessageSent,
+  syncRepliesWithImap,
   updateEmailDraft,
 } from './emails.repository.js';
 import {
@@ -19,6 +24,7 @@ import {
   aiEmailValidateResponseSchema,
   emailIdParamSchema,
   generateEmailBodySchema,
+  syncRepliesBodySchema,
   updateEmailDraftSchema,
 } from './emails.schemas.js';
 
@@ -32,7 +38,10 @@ router.get(
     const conversations = await listConversationsWithMessages(req.user.id);
     res.json({
       testModeEnforced: env.testMode,
-      configuredTestEmail: env.testEmail || req.user.email,
+      configuredTestEmail: env.testEmail || '',
+      testEmailConfigured: isValidTestEmail(env.testEmail),
+      smtpConfigured: Boolean(env.smtp.user && env.smtp.pass),
+      imapConfigured: Boolean(env.imap.user && env.imap.pass),
       conversations,
     });
   })
@@ -171,6 +180,75 @@ router.patch(
       message: updated,
       validation: parsedVal.data,
     });
+  })
+);
+
+router.post(
+  '/:id/send',
+  asyncHandler(async (req, res) => {
+    const idCheck = emailIdParamSchema.safeParse(req.params.id);
+    if (!idCheck.success) {
+      throw new AppError(400, 'INVALID_ID', 'Invalid email message ID');
+    }
+
+    const msg = await getMessageForSend(idCheck.data, req.user.id);
+    if (!msg) {
+      throw new AppError(404, 'DRAFT_NOT_FOUND', 'Email message not found');
+    }
+    if (msg.direction !== 'outbound') {
+      throw new AppError(400, 'INVALID_DIRECTION', 'Only outbound messages can be sent');
+    }
+    if (msg.status === 'sent') {
+      throw new AppError(409, 'ALREADY_SENT', 'This email has already been sent');
+    }
+
+    const intendedRecipient = msg.intended_recipient || msg.conversation_intended_email;
+
+    let delivery;
+    try {
+      delivery = await sendTestEmail({
+        subject: msg.subject,
+        body: msg.body,
+        intendedRecipient,
+        fromName: msg.candidate_name || 'Proofr Candidate',
+      });
+    } catch (err) {
+      if (err.code === 'SMTP_SEND_FAILED') {
+        await recordMessageSendFailure({
+          messageId: msg.id,
+          userId: req.user.id,
+          errorMessage: err.message,
+        });
+      }
+      throw err;
+    }
+
+    const saved = await recordMessageSent({
+      messageId: msg.id,
+      conversationId: msg.conversation_id,
+      userId: req.user.id,
+      smtpMessageId: delivery.messageId,
+      actualRecipient: delivery.actualRecipient,
+      intendedRecipient: delivery.intendedRecipient,
+    });
+
+    res.json({
+      conversation: saved.conversation,
+      message: saved.message,
+      delivery,
+    });
+  })
+);
+
+router.post(
+  '/sync-replies',
+  validateBody(syncRepliesBodySchema),
+  asyncHandler(async (req, res) => {
+    const result = await syncRepliesWithImap({
+      userId: req.user.id,
+      sinceDays: req.validatedBody.sinceDays,
+    });
+    res.json(result);
   })
 );
 

@@ -147,3 +147,18 @@ export async function updateEmailDraft(messageId, payload) {
   const { data } = await api.patch(`/emails/${messageId}`, payload);
   return data;
 }
+
+export async function sendTestEmailMessage(messageId) {
+  const { data } = await api.post(`/emails/${messageId}/send`, {}, { timeout: 60000 });
+  return data;
+}
+
+export async function syncInboxReplies(sinceDays = 7) {
+  const { data } = await api.post('/emails/sync-replies', { sinceDays }, { timeout: 60000 });
+  return data;
+}
+
+export async function fetchConversationThread(conversationId) {
+  const { data } = await api.get(`/conversations/${conversationId}/messages`);
+  return data;
+}

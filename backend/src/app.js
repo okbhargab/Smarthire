@@ -10,6 +10,7 @@ import authRoutes from './modules/auth/auth.routes.js';
 import emailsRoutes from './modules/emails/emails.routes.js';
 import foundersRoutes from './modules/founders/founders.routes.js';
 import matchingRoutes from './modules/matching/matching.routes.js';
+import conversationsRoutes from './modules/outreach/conversations.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
 import startupsRoutes from './modules/startups/startups.routes.js';
 import healthRoutes from './routes/health.js';
@@ -42,6 +43,7 @@ app.use('/api/startups', startupsRoutes);
 app.use('/api/founders', foundersRoutes);
 app.use('/api/matches', matchingRoutes);
 app.use('/api/emails', emailsRoutes);
+app.use('/api/conversations', conversationsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

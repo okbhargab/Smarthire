@@ -21,6 +21,20 @@ export const env = {
   aiServiceUrl: (process.env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/$/, ''),
   // Critical safety enforcement: outbound mail is ALWAYS redirected in test mode.
   testMode: true,
-  testEmail: process.env.TEST_EMAIL || '',
+  testEmail: (process.env.TEST_EMAIL || '').trim(),
+  smtp: {
+    host: (process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
+    user: (process.env.SMTP_USER || '').trim(),
+    pass: process.env.SMTP_PASS || '',
+  },
+  imap: {
+    host: (process.env.IMAP_HOST || 'imap.gmail.com').trim(),
+    port: Number(process.env.IMAP_PORT || 993),
+    user: (process.env.IMAP_USER || '').trim(),
+    pass: process.env.IMAP_PASS || '',
+    pollIntervalSeconds: Math.max(15, Number(process.env.IMAP_POLL_INTERVAL_SECONDS || 60)),
+  },
   logLevel: process.env.LOG_LEVEL || 'info',
 };

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
 export const emailIdParamSchema = z.string().uuid('Valid message UUID is required');
+export const conversationIdParamSchema = z.string().uuid('Valid conversation UUID is required');
+
+export const syncRepliesBodySchema = z.object({
+  sinceDays: z.coerce.number().int().min(1).max(30).optional().default(7),
+});
 
 export const generateEmailBodySchema = z.object({
   founderId: z.string().uuid('Valid founder UUID is required'),
